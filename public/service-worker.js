@@ -1,4 +1,4 @@
-const CACHE_NAME = "buzz-app-shell-v1";
+const CACHE_NAME = "buzz-app-shell-v2";
 const APP_SHELL_URLS = ["/"];
 
 self.addEventListener("install", (event) => {
@@ -15,7 +15,7 @@ self.addEventListener("activate", (event) => {
       .then((keys) =>
         Promise.all(
           keys
-            .filter((key) => key !== CACHE_NAME)
+            .filter((key) => key.startsWith("buzz-app-shell-") && key !== CACHE_NAME)
             .map((key) => caches.delete(key)),
         ),
       ),
@@ -24,27 +24,37 @@ self.addEventListener("activate", (event) => {
 });
 
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") {
+  const request = event.request;
+  const url = new URL(request.url);
+  if (request.method !== "GET" || url.origin !== self.location.origin) {
+    return;
+  }
+
+  if (request.mode === "navigate" && url.pathname === "/") {
+    event.respondWith(fetch(request).catch(() => caches.match("/")));
+    return;
+  }
+
+  if (!url.pathname.startsWith("/_expo/static/")) {
     return;
   }
 
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
+    caches.match(request).then(async (cachedResponse) => {
       if (cachedResponse) {
         return cachedResponse;
       }
 
-      return fetch(event.request)
-        .then((networkResponse) => {
-          const responseClone = networkResponse.clone();
-          caches
-            .open(CACHE_NAME)
-            .then((cache) => cache.put(event.request, responseClone))
-            .catch(() => {});
-
-          return networkResponse;
-        })
-        .catch(() => caches.match("/"));
+      const response = await fetch(request);
+      if (response.ok) {
+        const responseClone = response.clone();
+        event.waitUntil(
+          caches.open(CACHE_NAME)
+            .then((cache) => cache.put(request, responseClone))
+            .catch(() => {}),
+        );
+      }
+      return response;
     }),
   );
 });

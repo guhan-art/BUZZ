@@ -1,18 +1,8 @@
-const path = require("path");
-require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
+require("./config");
 
-if (!process.env.DATABASE_URL) {
-  const user = process.env.DB_USER || "root";
-  const password = process.env.DB_PASSWORD || "";
-  const host = process.env.DB_HOST || "127.0.0.1";
-  const port = process.env.DB_PORT || "3306";
-  const dbName = process.env.DB_NAME || "bus_tracking";
-  process.env.DATABASE_URL = `mysql://${user}:${password}@${host}:${port}/${dbName}`;
-  console.warn(
-    "⚠ DATABASE_URL not set. Using DB_* fallback connection values.",
-  );
-}
-
+const path = require("node:path");
+const { existsSync } = require("node:fs");
+const { randomBytes } = require("node:crypto");
 const express = require("express");
 const cors = require("cors");
 const { PrismaClient } = require("@prisma/client");
@@ -27,7 +17,6 @@ const { requireAdmin, requireDriver, JWT_SECRET } = require('./middleware/auth.m
 const app = express();
 const prisma = new PrismaClient();
 const PORT = Number(process.env.PORT) || 5000;
-const DEFAULT_ADMIN_PASSWORD = "MyBuzz88";
 const MIN_ADMIN_PASSWORD_LENGTH = 8;
 const server = http.createServer(app);
 const wss = new WebSocketServer({ server, path: "/ws" });
@@ -35,6 +24,10 @@ const busSubscribers = new Map();
 
 app.use(cors());
 app.use(express.json());
+app.use(["/buses", "/admin", "/driver", "/traveller", "/health"], (_req, res, next) => {
+  res.set("Cache-Control", "no-store");
+  next();
+});
 
 // Rate limiting for login endpoints
 const loginLimiter = rateLimit({
@@ -149,49 +142,31 @@ function isPhoneMatch(inputDigits, storedPhone) {
   return false;
 }
 
-function getConfiguredAdminPassword() {
-  const envPassword = (process.env.ADMIN_PASSWORD || "").trim();
-  return envPassword || DEFAULT_ADMIN_PASSWORD;
-}
-
-async function getOrCreateAdminCredential() {
-  const existingCredential = await prisma.adminCredential.findUnique({
-    where: { id: 1 },
-  });
-
-  if (existingCredential) {
-    return existingCredential;
+async function initializeAdminCredential() {
+  if (await prisma.adminCredential.findUnique({ where: { id: 1 } })) {
+    return;
   }
 
-  const fallbackPassword = getConfiguredAdminPassword();
-  const passwordHash = await bcrypt.hash(fallbackPassword, 10);
-  return prisma.adminCredential.create({
-    data: {
-      id: 1,
-      passwordHash,
-    },
+  const configuredPassword = process.env.ADMIN_PASSWORD?.trim();
+  if (!configuredPassword && process.env.NODE_ENV === "production") {
+    throw new Error("Set ADMIN_PASSWORD before the first production start.");
+  }
+  const password = configuredPassword || randomBytes(18).toString("base64url");
+  const passwordHash = await bcrypt.hash(password, 10);
+  const credential = await prisma.adminCredential.upsert({
+    where: { id: 1 },
+    create: { id: 1, passwordHash },
+    update: {},
   });
+  if (!configuredPassword && credential.passwordHash === passwordHash) {
+    console.log(`Initial admin password: ${password}`);
+  }
 }
 
 async function isAdminPasswordValid(password) {
-  const credential = await getOrCreateAdminCredential();
-  return bcrypt.compare(String(password), credential.passwordHash);
+  const credential = await prisma.adminCredential.findUnique({ where: { id: 1 } });
+  return credential && bcrypt.compare(String(password), credential.passwordHash);
 }
-
-app.get("/", (_req, res) => {
-  res.json({
-    message: "🚍 BUZZ Backend API",
-    endpoints: {
-      list: "/buses",
-      details: "/buses/:id",
-      health: "/health",
-      driverLogin: "POST /driver/login",
-      driverLocation: "POST /driver/location",
-      adminBuses: "GET|POST /admin/buses, PUT|DELETE /admin/buses/:id",
-      adminDrivers: "GET|POST /admin/drivers, PUT|DELETE /admin/drivers/:id",
-    },
-  });
-});
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
 
@@ -347,7 +322,7 @@ app.get("/buses/:id", async (req, res) => {
   }
 });
 
-// POST /driver/login - Validates phone against MySQL drivers table
+// POST /driver/login - Validates phone against the drivers table
 app.post("/driver/login", loginLimiter, async (req, res) => {
   try {
     const { phone } = req.body;
@@ -830,19 +805,29 @@ app.delete("/admin/travellers/:id", requireAdmin, async (req, res) => {
   }
 });
 
-server.listen(PORT, "0.0.0.0", () => {
-  const ip = getLanIPv4();
-  if (!process.env.ADMIN_PASSWORD) {
-    console.warn(
-      `⚠ ADMIN_PASSWORD not set. Falling back to default admin password (${DEFAULT_ADMIN_PASSWORD}).`,
-    );
+async function start() {
+  const webRoot = path.resolve(__dirname, "../../dist");
+  if (!process.argv.includes("--api-only")) {
+    if (!existsSync(path.join(webRoot, "index.html"))) {
+      throw new Error("Web build missing. Run npm run build from the project root.");
+    }
+    app.use("/_expo/static", express.static(path.join(webRoot, "_expo/static"), {
+      immutable: true,
+      maxAge: "1y",
+    }));
+    app.use(express.static(webRoot, { extensions: ["html"] }));
   }
-  console.log(`✅ Server running on http://localhost:${PORT}`);
-  console.log(`🔌 WebSocket endpoint: ws://localhost:${PORT}/ws?busId=<id>`);
-  console.log(`📱 Access from phone: http://${ip}:${PORT}`);
-  console.log(
-    `📍 Endpoints:\n   - GET /buses\n   - GET /buses/:id\n   - GET /health\n   - POST /driver/login\n   - POST /driver/location\n   - WS /ws?busId=<id>`,
-  );
+  await initializeAdminCredential();
+  const host = process.env.BUZZ_HOST || "0.0.0.0";
+  server.listen(PORT, host, () => {
+    const lan = host === "0.0.0.0" ? ` (LAN: http://${getLanIPv4()}:${PORT})` : "";
+    console.log(`BUZZ listening at http://localhost:${PORT}${lan}`);
+  });
+}
+
+start().catch((error) => {
+  console.error("BUZZ could not start:", error.message);
+  process.exit(1);
 });
 
 process.on("SIGINT", async () => {

@@ -3,14 +3,19 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "scripts": {
-    "start": "expo start",
+    "setup": "npm ci --include=dev && npm --prefix backend ci --include=dev",
+    "build": "npm --prefix backend run prisma:generate && npm run web:build",
+    "start": "npm --prefix backend start",
+    "start:native": "expo start",
     "reset-project": "node ./scripts/reset-project.js",
     "android": "expo run:android",
     "android:apk": "eas build -p android --profile apk",
     "ios": "expo run:ios",
-    "web": "expo start --web",
+    "web": "npm run build && npm start",
+    "web:dev": "expo start --web",
     "web:build": "expo export --platform web",
-    "web:serve": "npx serve dist -s",
+    "web:serve": "npm start",
+    "db:import:mysql": "npm --prefix backend run db:import:mysql",
     "lint": "expo lint"
   },
   "dependencies": {

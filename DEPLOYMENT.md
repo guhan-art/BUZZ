@@ -1,63 +1,36 @@
-# BUZZ App - Deployment & Performance Guide
+# Deploy BUZZ as one web service
 
-This guide explains how to deploy the BUZZ backend for maximum uptime and perfect performance using free or cost-effective services. 
+Build the project with `npm run setup && npm run build` and run it with
+`npm start`. Express serves the web app, API, and `/ws` on the same port.
+Configure the host to forward HTTP and WebSocket traffic and serve the site over
+HTTPS so drivers can grant browser location access.
 
-## 1. Backend Deployment (Render)
+## Persistent storage
 
-We have included a `render.yaml` file in the root of the repository to easily deploy your backend on [Render](https://render.com) using Infrastructure as Code (IaC).
+Run a single instance and set `BUZZ_DATABASE_URL` to a SQLite file on a writable,
+persistent disk, for example `file:/var/data/buzz.sqlite`. Startup creates or
+updates the database schema. Set `ADMIN_PASSWORD` for the first start of an empty
+production database and set `JWT_SECRET` to a long random value to keep sessions
+valid across restarts. After the admin credential exists, change the password
+through the admin panel. Back up the SQLite database regularly.
 
-### Steps to Deploy:
-1. Push your latest code to a GitHub repository.
-2. Sign up / Log in to [Render.com](https://render.com).
-3. Click **New +** and select **Blueprint**.
-4. Connect your GitHub account and select this repository.
-5. Render will automatically detect the `render.yaml` file.
-6. Provide the following Environment Variables when prompted by Render:
-   - `DATABASE_URL`: Your MySQL connection string (e.g., Aiven, PlanetScale, or existing host).
-   - `ADMIN_PASSWORD`: A secure password for the Admin panel.
-   - `JWT_SECRET`: A secure random string for signing JWT tokens.
-7. Click **Apply**. Render will install dependencies, generate the Prisma client, and start the `server.js` automatically.
+The existing `render.yaml` configures one Render web service with a 1 GB
+persistent disk. Render requires a paid service for persistent disks.
+[Render persistent disks](https://render.com/docs/disks)
 
----
+## Move existing MySQL data
 
-## 2. Perfect Performance & Keep-Alive 
+Before the first start with the destination database:
 
-If you are using Render's **Free Tier**, the backend will spin down (sleep) after 15 minutes of inactivity. When a driver or traveller opens the app, the first request will take 30-60 seconds to wake the server up, which leads to poor performance.
+1. Stop writes to the MySQL app for the final cutover and keep a MySQL backup.
+2. Run `npm run setup` and `npm run build` from the repo root.
+3. Configure the source `DATABASE_URL` in `backend/.env` or the environment.
+   The importer also accepts the previous `DB_*` settings. Set
+   `BUZZ_DATABASE_URL` if the destination is a custom file.
+4. Run `npm run db:import:mysql`. It copies buses, stops, drivers, travellers,
+   and the admin credential into an empty SQLite database in one transaction.
+5. Start BUZZ with the imported file and verify the records and logins before
+   switching traffic.
 
-To prevent this and keep the WebSockets running flawlessly for live tracking:
-
-### Set up UptimeRobot
-1. Create a free account at [UptimeRobot](https://uptimerobot.com).
-2. Click **+ Add New Monitor**.
-3. Configure the monitor:
-   - **Monitor Type:** HTTP(s)
-   - **Friendly Name:** BUZZ Backend Keep-Alive
-   - **URL (or IP):** `https://your-render-app-url.onrender.com/admin/health` *(replace with your actual Render URL, assuming you have a basic health check endpoint, or just use the root `/`)*
-   - **Monitoring Interval:** 5 minutes
-4. Click **Create Monitor**.
-
-> **Note:** Pinging every 5 minutes ensures the Render free instance never sleeps, giving you **instant** startup times and perfect live WebSocket performance.
-
----
-
-## 3. Frontend Deployment (Expo/EAS)
-
-To distribute the app to your travellers and drivers:
-
-1. Create an Expo account and log in via CLI:
-   ```bash
-   npx expo login
-   ```
-2. Build the Android APK:
-   ```bash
-   npx eas build -p android --profile preview
-   ```
-3. Share the generated APK link with your college students and drivers.
-
-### Environment Variables
-Before building, ensure you create a `.env` file in the root of the frontend based on `.env.example`:
-```
-EXPO_PUBLIC_API_BASE_URL=https://your-render-app-url.onrender.com
-```
-
-With these steps, your college bus tracking app will be fully live, perfectly responsive, and beautifully designed!
+The importer reads MySQL and refuses to overwrite existing SQLite records.
+For a destination that has already been started, use a new SQLite file.

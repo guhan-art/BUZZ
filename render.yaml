@@ -1,16 +1,23 @@
 services:
   - type: web
     name: buzz-backend
-    env: node
-    rootDir: backend
-    buildCommand: npm install && npm run prisma:generate
+    runtime: node
+    plan: starter
+    buildCommand: npm run setup && npm run build
     startCommand: npm start
+    healthCheckPath: /health
+    disk:
+      name: buzz-data
+      mountPath: /var/data
+      sizeGB: 1
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_URL
-        sync: false
+      - key: NODE_VERSION
+        value: 22.21.1
+      - key: BUZZ_DATABASE_URL
+        value: file:/var/data/buzz.sqlite
       - key: ADMIN_PASSWORD
         sync: false
       - key: JWT_SECRET
-        sync: false
+        generateValue: true

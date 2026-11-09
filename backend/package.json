@@ -4,12 +4,13 @@
   "description": "Backend API for BUZZ Bus Tracking App",
   "main": "server.js",
   "scripts": {
-    "start": "node src/server.js",
-    "dev": "nodemon src/server.js",
-    "seed": "node prisma/seed.js",
-    "prisma:generate": "npx prisma generate",
-    "prisma:push": "npx prisma db push",
-    "prisma:studio": "npx prisma studio"
+    "start": "npm run db:migrate && node src/server.js",
+    "dev": "npm run db:migrate && nodemon src/server.js --api-only",
+    "seed": "npm run db:migrate && node prisma/seed.js",
+    "db:migrate": "node src/migrate.js",
+    "db:import:mysql": "npm run db:migrate && node prisma/import-mysql.js",
+    "prisma:generate": "prisma generate",
+    "prisma:studio": "node --require ./src/config.js ./node_modules/prisma/build/index.js studio"
   },
   "keywords": [
     "bus",

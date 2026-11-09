@@ -3,16 +3,16 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider = "sqlite"
+  url      = env("BUZZ_DATABASE_URL")
 }
 
 model Bus {
   id       Int    @id @default(autoincrement())
-  number   String @db.VarChar(100)   // e.g., "Bus 11"
-  route    String @db.VarChar(255)
-  location String @db.VarChar(255)   // "lat,lng" string
-  comment  String @default("") @db.VarChar(500)  // Admin announcement text
+  number   String                   // e.g., "Bus 11"
+  route    String
+  location String                   // "lat,lng" string
+  comment  String @default("")      // Admin announcement text
   stops      Stop[]
   drivers    Driver[]
   travellers Traveller[]
@@ -20,9 +20,9 @@ model Bus {
 
 model Stop {
   id     Int    @id @default(autoincrement())
-  name   String @db.VarChar(150)
-  lat    Float  @db.Double
-  lng    Float  @db.Double
+  name   String
+  lat    Float
+  lng    Float
   busId  Int
   bus    Bus    @relation(fields: [busId], references: [id], onDelete: Cascade)
 
@@ -31,7 +31,7 @@ model Stop {
 
 model Driver {
   id       Int    @id @default(autoincrement())
-  phone    String @unique @db.VarChar(20)
+  phone    String @unique
   isActive Boolean @default(true)
   busId    Int
   bus      Bus    @relation(fields: [busId], references: [id], onDelete: Cascade)
@@ -41,9 +41,9 @@ model Driver {
 
 model Traveller {
   id       Int    @id @default(autoincrement())
-  email    String @unique @db.VarChar(100)   // SRMIST Gmail ID
-  password String @db.VarChar(100)
-  name     String @default("") @db.VarChar(150)
+  email    String @unique                   // SRMIST Gmail ID
+  password String
+  name     String @default("")
   busId    Int
   bus      Bus    @relation(fields: [busId], references: [id], onDelete: Cascade)
 
@@ -52,6 +52,6 @@ model Traveller {
 
 model AdminCredential {
   id           Int      @id @default(1)
-  passwordHash String   @db.VarChar(255)
+  passwordHash String
   updatedAt    DateTime @updatedAt
 }

@@ -52,6 +52,7 @@ ios/*.xcodeproj/xcuserdata/
 # ─── Prisma ──────────────────────────────────────────────────
 backend/generated/
 backend/prisma/dev.db
+backend/prisma/*.sqlite*
 
 # ─── Build Outputs ───────────────────────────────────────────
 *.tsbuildinfo

@@ -18,51 +18,32 @@ A real-time bus tracking app built for Universities. Students can view bus route
 
 ---
 
-## Web App For Android (Installable)
+## Run BUZZ as a web app
 
-This project now supports installable PWA behavior on Android:
+From the project root, install dependencies once and start BUZZ:
 
-- Users can open the web app in Chrome and tap **Install** (or **Add to Home screen**)
-- A service worker caches the app shell for faster repeat loads
-- A web install banner appears when install is available
-
-### 1) Run Locally (Web)
-
-```bash
-npm install
-npm run web
+```powershell
+npm.cmd run setup
+npm.cmd run web
 ```
 
-### 2) Build Web Bundle
+Open **http://localhost:5000**. On macOS/Linux, use `npm` in place of
+`npm.cmd`. On Windows, `.\start-app.ps1` installs missing dependencies and
+starts the web app.
 
-```bash
-npm run web:build
-```
+The web app, API, and live tracking WebSocket share one address. BUZZ stores
+buses, stops, accounts, and locations in `backend/prisma/buzz.sqlite`, which is
+created automatically. Set `ADMIN_PASSWORD` in `backend/.env` before the first
+start to choose the initial password. For a fresh local database without that
+setting, the first startup prints a generated password.
 
-This exports static files into the `dist` folder.
+After a build, `npm start` serves it immediately. Run `npm run web` again after
+changing frontend code to rebuild and start. Use `npm run web:dev` for Expo hot
+reload with the server running separately. The browser can install BUZZ from
+its install prompt on a supported browser over HTTPS or localhost.
 
-### 3) Set Production Backend URL
-
-Set this env var before building/deploying web:
-
-```bash
-EXPO_PUBLIC_API_BASE_URL=https://your-backend-domain.com
-```
-
-If this variable is not set:
-
-- Local web uses `http://localhost:5000`
-- Deployed web uses the same origin as the website domain
-
-### 4) Deploy The Web App
-
-Deploy the `dist` folder to any static host (Netlify, Vercel static hosting, Firebase Hosting, Cloudflare Pages, etc.) over HTTPS.
-
-### 5) Android Installation Flow
-
-1. Open the deployed URL in Android Chrome
-2. Tap the install prompt shown by the app (or browser menu)
-3. BUZZ is added to the home screen and launches fullscreen
+See [DEPLOYMENT.md](DEPLOYMENT.md) for one-service hosting and how to import
+existing MySQL data.
 
 ---
 
@@ -89,7 +70,8 @@ This uses EAS Build profile `apk` from `eas.json`.
 
 ## 🚀 Deployment
 
-We have created a comprehensive deployment guide to ensure perfect performance, fast loading times, and always-on WebSockets using Render and UptimeRobot.
+The deployment guide covers single-service hosting, persistent storage, and
+moving records from MySQL.
 
 👉 **See [DEPLOYMENT.md](DEPLOYMENT.md) for full instructions.**
 

@@ -53,14 +53,17 @@ function getNativeDevHost(): string | null {
 
 /**
  * Resolve the backend URL automatically:
- *  1. Honour the explicit env-var if set.
- *  2. On web, localhost works fine.
+ *  1. The built web app uses the same origin as its API.
+ *  2. Expo development and native builds can use an explicit override.
  *  3. On Android/iOS the Expo dev-server's `hostUri` gives us the
  *     machine's LAN IP (e.g. "192.168.1.5:8081") — strip the Expo
  *     port and use the backend port instead.
  */
 function getBaseUrl(): string {
-  // Explicit override always wins
+  if (Platform.OS === "web" && !__DEV__) {
+    return typeof window === "undefined" ? "" : window.location.origin;
+  }
+
   const envUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
   if (envUrl) return envUrl;
 
@@ -69,9 +72,7 @@ function getBaseUrl(): string {
   )?.apiBaseUrl?.trim();
   if (extraUrl) return extraUrl;
 
-  // Web: use localhost in local dev, otherwise use same origin.
-  // This allows a reverse-proxied deployment where frontend/backend
-  // are served from the same domain.
+  // Expo's separate web dev server uses the API port.
   if (Platform.OS === "web") {
     if (typeof window !== "undefined") {
       const host = window.location.hostname;

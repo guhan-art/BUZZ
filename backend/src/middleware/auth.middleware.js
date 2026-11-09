@@ -1,7 +1,7 @@
 const jwt = require("jsonwebtoken");
+const { randomBytes } = require("node:crypto");
 
-// Use a secure fallback or the environment variable
-const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret-change-me-in-production";
+const JWT_SECRET = process.env.JWT_SECRET || randomBytes(32).toString("hex");
 
 // Middleware for Admin routes
 function requireAdmin(req, res, next) {

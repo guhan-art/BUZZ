@@ -1,11 +1,9 @@
 // Uses your exact data values; only structure is adjusted to match schema.
-const path = require("path");
-require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
+require("../src/config");
 const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcryptjs");
 const prisma = new PrismaClient();
 const SALT_ROUNDS = 10;
-const DEFAULT_ADMIN_PASSWORD = "MyBuzz88";
 
 const busData = [
   {
@@ -116,86 +114,39 @@ const travellerData = [
 ];
 
 async function main() {
-  console.log("Seeding database...");
-  const adminPassword =
-    (process.env.ADMIN_PASSWORD || "").trim() || DEFAULT_ADMIN_PASSWORD;
-
-  // Delete in correct order (respect foreign keys)
-  await prisma.traveller.deleteMany();
-  await prisma.driver.deleteMany();
-  await prisma.stop.deleteMany();
-  await prisma.bus.deleteMany();
-  await prisma.adminCredential.deleteMany();
-
-  // Seed buses with stops
-  for (const bus of busData) {
-    await prisma.bus.create({
-      data: {
-        number: bus.number,
-        route: bus.route,
-        location: bus.location,
-        stops: { create: bus.stops },
-      },
-    });
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("Demo seed requires an empty development database.");
   }
-  console.log("✅ Seeded 5 buses with their stops");
 
-  // Seed drivers – look up the actual bus ID by bus number
-  for (const drv of driverData) {
-    const bus = await prisma.bus.findFirst({
-      where: { number: drv.busNumber },
-    });
-    if (!bus) {
-      console.warn(
-        `⚠ Bus "${drv.busNumber}" not found, skipping driver ${drv.phone}`,
-      );
-      continue;
+  const travellers = await Promise.all(travellerData.map(async (traveller) => ({
+    ...traveller,
+    password: await bcrypt.hash(traveller.password, SALT_ROUNDS),
+  })));
+
+  await prisma.$transaction(async (db) => {
+    if (await db.bus.count()) {
+      throw new Error("Demo seed requires an empty development database.");
     }
-    await prisma.driver.create({
-      data: {
-        phone: drv.phone,
-        busId: bus.id,
-        isActive: true,
-      },
-    });
-  }
-  console.log("✅ Seeded 3 drivers");
-
-  // Seed travellers – look up the actual bus ID by bus number
-  for (const trv of travellerData) {
-    const bus = await prisma.bus.findFirst({
-      where: { number: trv.busNumber },
-    });
-    if (!bus) {
-      console.warn(
-        `⚠ Bus "${trv.busNumber}" not found, skipping traveller ${trv.email}`,
-      );
-      continue;
+    for (const { stops, ...bus } of busData) {
+      await db.bus.create({
+        data: {
+          ...bus,
+          stops: { create: stops },
+          drivers: {
+            create: driverData
+              .filter(({ busNumber }) => busNumber === bus.number)
+              .map(({ phone }) => ({ phone })),
+          },
+          travellers: {
+            create: travellers
+              .filter(({ busNumber }) => busNumber === bus.number)
+              .map(({ email, password, name }) => ({ email, password, name })),
+          },
+        },
+      });
     }
-    const hashedPassword = await bcrypt.hash(trv.password, SALT_ROUNDS);
-    await prisma.traveller.create({
-      data: {
-        email: trv.email,
-        password: hashedPassword,
-        name: trv.name,
-        busId: bus.id,
-      },
-    });
-  }
-  console.log(`✅ Seeded ${travellerData.length} travellers`);
-
-  const adminPasswordHash = await bcrypt.hash(adminPassword, SALT_ROUNDS);
-  await prisma.adminCredential.upsert({
-    where: { id: 1 },
-    create: {
-      id: 1,
-      passwordHash: adminPasswordHash,
-    },
-    update: {
-      passwordHash: adminPasswordHash,
-    },
   });
-  console.log("✅ Seeded admin credential");
+  console.log("Seeded demo buses, stops, drivers, and travellers.");
 }
 
 main()
