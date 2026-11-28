@@ -2,6 +2,7 @@ import {
   useFonts,
   Outfit_400Regular,
   Outfit_500Medium,
+  Outfit_600SemiBold,
   Outfit_700Bold,
 } from "@expo-google-fonts/outfit";
 import { DarkTheme, ThemeProvider } from "@react-navigation/native";
@@ -21,6 +22,7 @@ export default function RootLayout() {
   const [fontsLoaded] = useFonts({
     Outfit_400Regular,
     Outfit_500Medium,
+    Outfit_600SemiBold,
     Outfit_700Bold,
   });
 
@@ -63,6 +65,10 @@ export default function RootLayout() {
         <Stack.Screen
           name="busdetails"
           options={{ headerShown: false, title: "Bus Details" }}
+        />
+        <Stack.Screen
+          name="feedback"
+          options={{ headerShown: false, title: "Help & Feedback" }}
         />
         <Stack.Screen
           name="modal"

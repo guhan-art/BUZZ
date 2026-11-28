@@ -29,6 +29,7 @@ export function BusManager() {
   const [busNumber, setBusNumber] = useState("");
   const [busRoute, setBusRoute] = useState("");
   const [busLocation, setBusLocation] = useState("");
+  const [busDeparture, setBusDeparture] = useState("7:00 AM");
 
   // Stop modal
   const [stopModalVisible, setStopModalVisible] = useState(false);
@@ -71,6 +72,7 @@ export function BusManager() {
     setBusNumber("");
     setBusRoute("");
     setBusLocation("0,0");
+    setBusDeparture("7:00 AM");
     setModalVisible(true);
   };
 
@@ -79,6 +81,7 @@ export function BusManager() {
     setBusNumber(bus.number);
     setBusRoute(bus.route);
     setBusLocation(bus.location);
+    setBusDeparture(bus.departureTime || "7:00 AM");
     setModalVisible(true);
   };
 
@@ -92,6 +95,7 @@ export function BusManager() {
         number: busNumber.trim(),
         route: busRoute.trim(),
         location: busLocation.trim() || "0,0",
+        departureTime: busDeparture.trim() || "7:00 AM",
       });
       if (editingBus) {
         const res = await fetch(`${BUSES_URL}/${editingBus.id}`, {
@@ -385,6 +389,13 @@ export function BusManager() {
               placeholder="Location (lat,lng)"
               value={busLocation}
               onChangeText={setBusLocation}
+            />
+            <TextInput
+              style={s.input}
+              placeholder="Departure time (e.g. 7:00 AM)"
+              value={busDeparture}
+              onChangeText={setBusDeparture}
+              maxLength={20}
             />
             <View style={s.modalActions}>
               <TouchableOpacity

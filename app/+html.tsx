@@ -13,7 +13,7 @@ export default function Root({ children }: { children: ReactNode }) {
         />
         <meta name="theme-color" content="#0f172a" />
         <link rel="manifest" href="/manifest.webmanifest" />
-        <link rel="apple-touch-icon" href="/pwa-icon.svg" />
+        <link rel="apple-touch-icon" href="/pwa-192.png" />
         <ScrollViewStyleReset />
       </head>
       <body>{children}</body>

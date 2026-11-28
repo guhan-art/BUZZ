@@ -44,31 +44,6 @@ export default function DriverLoginScreen() {
     busIdRef.current = busId;
   }, [busId]);
 
-  const sendLocationUpdate = useCallback(async (bId: string, loc: Location.LocationObject) => {
-    const now = Date.now();
-    if (now - lastPushRef.current < LOCATION_PUSH_THROTTLE_MS) return;
-    lastPushRef.current = now;
-
-    try {
-      const response = await fetch(`${API_BASE_URL}/driver/location`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${driverToken}` },
-        body: JSON.stringify({ busId: bId, latitude: loc.coords.latitude, longitude: loc.coords.longitude }),
-      });
-      if (response.ok) {
-        setLocationInfo({
-          lat: loc.coords.latitude,
-          lng: loc.coords.longitude,
-          lastUpdate: new Date().toLocaleTimeString(),
-        });
-        setStatus(`Sharing location for Bus ${bId}`);
-      }
-    } catch (e) {
-      console.error("Failed to send location", e);
-      setStatus("Failed to send location update");
-    }
-  }, []);
-
   const stopWatching = useCallback(() => {
     if (webWatchIdRef.current !== null) {
       try {
@@ -83,6 +58,43 @@ export default function DriverLoginScreen() {
       finally { watchRef.current = null; }
     }
   }, []);
+
+  const sendLocationUpdate = useCallback(async (bId: string, loc: Location.LocationObject) => {
+    const now = Date.now();
+    if (now - lastPushRef.current < LOCATION_PUSH_THROTTLE_MS) return;
+    lastPushRef.current = now;
+
+    try {
+      const response = await fetch(`${API_BASE_URL}/driver/location`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": `Bearer ${driverToken}` },
+        body: JSON.stringify({ busId: bId, latitude: loc.coords.latitude, longitude: loc.coords.longitude }),
+      });
+      if (response.status === 401 || response.status === 403) {
+        // Token expired (12h) or invalid: stop silently failing and tell the driver.
+        stopWatching();
+        stopBackgroundLocation().catch(() => {});
+        setSharing(false);
+        setBusId(null);
+        setDriverToken("");
+        setLocationInfo(null);
+        setStatus("");
+        Alert.alert("Session expired", "Please log in again to continue sharing your location.");
+        return;
+      }
+      if (response.ok) {
+        setLocationInfo({
+          lat: loc.coords.latitude,
+          lng: loc.coords.longitude,
+          lastUpdate: new Date().toLocaleTimeString(),
+        });
+        setStatus(`Sharing location for Bus ${bId}`);
+      }
+    } catch (e) {
+      console.error("Failed to send location", e);
+      setStatus("Failed to send location update");
+    }
+  }, [stopWatching]);
 
   const startWatching = useCallback(async (bId: string) => {
     stopWatching();
@@ -167,7 +179,7 @@ export default function DriverLoginScreen() {
         await sendLocationUpdate(data.busId, initialLoc);
       } catch {}
       startWatching(data.busId);
-      startBackgroundLocation(String(data.busId)).catch(() => {});
+      startBackgroundLocation(String(data.busId), data.token).catch(() => {});
       setStatus(`Sharing location for Bus ${data.busId}`);
     } catch (e) {
       console.error("Login error:", e);

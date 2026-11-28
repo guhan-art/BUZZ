@@ -119,8 +119,15 @@ export default function TravellerBusScreen() {
       reconnectTimerRef.current = null;
     }
     if (wsRef.current) {
-      wsRef.current.close();
+      const socket = wsRef.current;
       wsRef.current = null;
+      // Detach handlers first: an intentional close must not trigger the
+      // auto-reconnect / polling fallback in onclose (it would leak forever).
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onerror = null;
+      socket.onclose = null;
+      socket.close();
     }
   }, []);
 

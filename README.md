@@ -15,6 +15,10 @@ A real-time bus tracking app built for Universities. Students can view bus route
   - Add, edit, delete drivers and toggle active status
   - Set announcements for all buses or individual buses
 - **Announcements** — Admin comments appear under each bus card in the bus list
+- **Search & Favorites** — Search buses by name, route or stop; star favorites to pin them to the top (saved on the device)
+- **Live map on web** — Interactive OpenStreetMap-based map (no API key) with stops, route line and the live bus marker; native apps keep Google Maps
+- **Help & Feedback** — Anyone can report an issue or suggest an improvement; admins review, resolve and delete it from the Command Center
+- **Departure times** — Set per bus from the admin panel
 
 ---
 
@@ -87,11 +91,46 @@ This uses EAS Build profile `apk` from `eas.json`.
 
 ---
 
-## 🚀 Deployment
+## 🧑‍💻 Local Development
 
-We have created a comprehensive deployment guide to ensure perfect performance, fast loading times, and always-on WebSockets using Render and UptimeRobot.
+Requirements: Node 20+, a MySQL database.
 
-👉 **See [DEPLOYMENT.md](DEPLOYMENT.md) for full instructions.**
+```bash
+# 1. Backend
+cd backend
+cp .env.example .env        # fill in DATABASE_URL and ADMIN_PASSWORD
+npm install
+npx prisma generate
+npx prisma db push          # creates/updates tables
+npm run seed                # OPTIONAL: demo data (wipes existing data!)
+npm run dev                 # http://localhost:5000
+
+# 2. Web app (new terminal, project root)
+npm install
+npm run web
+```
+
+## 🚀 Deployment (single service)
+
+The backend serves the exported web app, so one service hosts everything:
+
+```bash
+npm run web:build           # exports the web app to ./dist
+cd backend && npm start     # serves API + WebSocket + web app on one port
+```
+
+`render.yaml` does exactly this on Render. Set these environment variables:
+
+| Variable | Required in production | Purpose |
+| --- | --- | --- |
+| `DATABASE_URL` | yes | MySQL connection string |
+| `ADMIN_PASSWORD` | yes | Initial admin password (min 8 chars; change it later in the admin panel) |
+| `JWT_SECRET` | yes | Signs login tokens (Render generates one automatically) |
+| `CORS_ORIGIN` | no | Comma-separated allowed origins; leave blank for same-origin hosting |
+
+In production the server refuses to start if a required variable is missing — there are no built-in default passwords or secrets.
+
+See [DEPLOYMENT.md](https://github.com/guhan-art/BUZZ/blob/main/DEPLOYMENT.md) for the keep-alive setup and Android APK build.
 
 ---
 

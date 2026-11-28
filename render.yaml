@@ -1,16 +1,29 @@
+# Single-service deploy: builds the Expo web app (./dist) and the API, and the
+# backend serves both from one URL (so the web app calls the API same-origin).
 services:
   - type: web
-    name: buzz-backend
+    name: buzz
     env: node
-    rootDir: backend
-    buildCommand: npm install && npm run prisma:generate
-    startCommand: npm start
+    plan: free
+    healthCheckPath: /health
+    buildCommand: >-
+      npm ci --include=dev &&
+      npm run web:build &&
+      cd backend &&
+      npm ci --include=dev &&
+      npx prisma generate &&
+      npx prisma db push
+    startCommand: cd backend && node src/server.js
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATABASE_URL
+      - key: NODE_VERSION
+        value: "20"
+      - key: DATABASE_URL # MySQL connection string
         sync: false
-      - key: ADMIN_PASSWORD
+      - key: ADMIN_PASSWORD # initial admin password (min 8 chars)
         sync: false
       - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGIN # optional: comma-separated allow-list; leave blank for same-origin
         sync: false

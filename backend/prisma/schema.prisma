@@ -13,6 +13,7 @@ model Bus {
   route    String @db.VarChar(255)
   location String @db.VarChar(255)   // "lat,lng" string
   comment  String @default("") @db.VarChar(500)  // Admin announcement text
+  departureTime String @default("7:00 AM") @db.VarChar(20)
   stops      Stop[]
   drivers    Driver[]
   travellers Traveller[]
@@ -54,4 +55,16 @@ model AdminCredential {
   id           Int      @id @default(1)
   passwordHash String   @db.VarChar(255)
   updatedAt    DateTime @updatedAt
+}
+
+model Feedback {
+  id        Int      @id @default(autoincrement())
+  type      String   @default("feedback") @db.VarChar(20)  // feedback | issue | suggestion
+  message   String   @db.VarChar(1000)
+  contact   String   @default("") @db.VarChar(150)
+  busId     Int?
+  resolved  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
 }
