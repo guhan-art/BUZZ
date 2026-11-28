@@ -1,4 +1,5 @@
 import * as Location from "expo-location";
+import { Platform } from "react-native";
 import * as TaskManager from "expo-task-manager";
 
 import { API_BASE_URL } from '@/src/core/api/api';
@@ -6,19 +7,22 @@ import { API_BASE_URL } from '@/src/core/api/api';
 const BACKGROUND_LOCATION_TASK = "background-location-task";
 
 let _activeBusId: string | null = null;
+let _activeToken: string | null = null;
 
 /**
  * TaskManager callback — runs even when the app is backgrounded.
  * Receives a batch of locations and POSTs the latest one to the server.
  */
-TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
+// Background tasks are native-only (expo-task-manager is unavailable on web).
+if (Platform.OS !== "web") TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
   if (error) {
     console.error("[BG Location] Task error:", error.message);
     return;
   }
 
   const busId = _activeBusId;
-  if (!busId) return;
+  const token = _activeToken;
+  if (!busId || !token) return;
 
   const locations = (data as { locations?: Location.LocationObject[] })
     ?.locations;
@@ -29,7 +33,11 @@ TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
   // Fire-and-forget POST (we're in background, can't do much on failure)
   fetch(`${API_BASE_URL}/driver/location`, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers: {
+      "Content-Type": "application/json",
+      // /driver/location requires the driver's JWT
+      Authorization: `Bearer ${token}`,
+    },
     body: JSON.stringify({
       busId,
       latitude: latest.coords.latitude,
@@ -42,7 +50,12 @@ TaskManager.defineTask(BACKGROUND_LOCATION_TASK, async ({ data, error }) => {
  * Request background location permission and start background tracking.
  * Call this AFTER the user has already granted foreground permission.
  */
-export async function startBackgroundLocation(busId: string): Promise<boolean> {
+export async function startBackgroundLocation(
+  busId: string,
+  token: string,
+): Promise<boolean> {
+  if (Platform.OS === "web") return false;
+
   // Check / request background permission
   const { status } = await Location.requestBackgroundPermissionsAsync();
   if (status !== "granted") {
@@ -51,6 +64,7 @@ export async function startBackgroundLocation(busId: string): Promise<boolean> {
   }
 
   _activeBusId = busId;
+  _activeToken = token;
 
   const isRunning = await Location.hasStartedLocationUpdatesAsync(
     BACKGROUND_LOCATION_TASK,
@@ -79,6 +93,8 @@ export async function startBackgroundLocation(busId: string): Promise<boolean> {
  */
 export async function stopBackgroundLocation(): Promise<void> {
   _activeBusId = null;
+  _activeToken = null;
+  if (Platform.OS === "web") return;
 
   const isRunning = await Location.hasStartedLocationUpdatesAsync(
     BACKGROUND_LOCATION_TASK,

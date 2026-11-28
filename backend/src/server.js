@@ -1038,6 +1038,7 @@ if (fs.existsSync(path.join(DIST_DIR, "index.html"))) {
   app.use(
     express.static(DIST_DIR, {
       maxAge: IS_PRODUCTION ? "7d" : 0,
+      extensions: ["html"], // expo-router static export: /buslist -> buslist.html
       setHeaders(res, filePath) {
         if (filePath.endsWith(".html")) res.setHeader("Cache-Control", "no-cache");
       },

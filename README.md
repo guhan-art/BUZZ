@@ -16,6 +16,7 @@ A real-time bus tracking app built for Universities. Students can view bus route
   - Set announcements for all buses or individual buses
 - **Announcements** — Admin comments appear under each bus card in the bus list
 - **Search & Favorites** — Search buses by name, route or stop; star favorites to pin them to the top (saved on the device)
+- **Live map on web** — Interactive OpenStreetMap-based map (no API key) with stops, route line and the live bus marker; native apps keep Google Maps
 - **Help & Feedback** — Anyone can report an issue or suggest an improvement; admins review, resolve and delete it from the Command Center
 - **Departure times** — Set per bus from the admin panel
 
