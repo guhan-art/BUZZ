@@ -65,6 +65,10 @@ export default function RootLayout() {
           options={{ headerShown: false, title: "Bus Details" }}
         />
         <Stack.Screen
+          name="feedback"
+          options={{ headerShown: false, title: "Help & Feedback" }}
+        />
+        <Stack.Screen
           name="modal"
           options={{ presentation: "modal", title: "Modal" }}
         />

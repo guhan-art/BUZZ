@@ -5,7 +5,6 @@ const { PrismaClient } = require("@prisma/client");
 const bcrypt = require("bcryptjs");
 const prisma = new PrismaClient();
 const SALT_ROUNDS = 10;
-const DEFAULT_ADMIN_PASSWORD = "MyBuzz88";
 
 const busData = [
   {
@@ -117,8 +116,20 @@ const travellerData = [
 
 async function main() {
   console.log("Seeding database...");
-  const adminPassword =
-    (process.env.ADMIN_PASSWORD || "").trim() || DEFAULT_ADMIN_PASSWORD;
+  const adminPassword = (process.env.ADMIN_PASSWORD || "").trim();
+  if (!adminPassword) {
+    throw new Error(
+      "ADMIN_PASSWORD must be set in the environment before seeding.",
+    );
+  }
+
+  // This script DELETES all existing buses, drivers, travellers and the admin
+  // credential. Refuse to run against production unless explicitly confirmed.
+  if (process.env.NODE_ENV === "production" && process.env.ALLOW_SEED !== "true") {
+    throw new Error(
+      "Refusing to seed in production (it wipes existing data). Set ALLOW_SEED=true to override.",
+    );
+  }
 
   // Delete in correct order (respect foreign keys)
   await prisma.traveller.deleteMany();

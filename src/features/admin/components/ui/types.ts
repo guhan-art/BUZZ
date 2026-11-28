@@ -22,6 +22,17 @@ export interface Bus {
   route: string;
   location: string;
   comment: string;
+  departureTime?: string;
   stops: Stop[];
   drivers: Driver[];
+}
+
+export interface FeedbackItem {
+  id: number;
+  type: "feedback" | "issue" | "suggestion";
+  message: string;
+  contact: string;
+  busId: number | null;
+  resolved: boolean;
+  createdAt: string;
 }

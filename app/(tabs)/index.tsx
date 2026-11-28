@@ -19,7 +19,7 @@ type ActionItem = {
   title: string;
   description: string;
   icon: React.ComponentProps<typeof Ionicons>["name"];
-  route: "/travellerlogin" | "/(tabs)/driverlogin" | "/(tabs)/explore";
+  route: "/travellerlogin" | "/(tabs)/driverlogin" | "/(tabs)/explore" | "/(tabs)/buslist" | "/feedback";
   colors: [string, string];
   iconColor: string;
   locked?: boolean;
@@ -35,12 +35,28 @@ const ACTION_ITEMS: ActionItem[] = [
     iconColor: "#2C77F4",
   },
   {
+    title: "All Buses",
+    description: "Browse routes, stops and announcements",
+    icon: "list",
+    route: "/(tabs)/buslist",
+    colors: ["rgba(48, 209, 88, 0.15)", "rgba(48, 209, 88, 0.05)"],
+    iconColor: "#30D158",
+  },
+  {
     title: "Driver Console",
     description: "Transmit live telemetry data",
     icon: "bus",
     route: "/(tabs)/driverlogin",
     colors: ["rgba(233, 155, 22, 0.15)", "rgba(233, 155, 22, 0.05)"],
     iconColor: "#E99B16",
+  },
+  {
+    title: "Help & Feedback",
+    description: "Report an issue or suggest an improvement",
+    icon: "chatbubble-ellipses",
+    route: "/feedback",
+    colors: ["rgba(255, 255, 255, 0.1)", "rgba(255, 255, 255, 0.02)"],
+    iconColor: "#B0B0B8",
   },
   {
     title: "Command Center",

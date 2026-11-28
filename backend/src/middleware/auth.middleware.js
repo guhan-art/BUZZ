@@ -1,7 +1,11 @@
 const jwt = require("jsonwebtoken");
 
-// Use a secure fallback or the environment variable
-const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret-change-me-in-production";
+// JWT_SECRET is mandatory in production (server.js exits if it's missing).
+// In local dev, fall back to a random per-process secret: tokens simply stop
+// working after a restart, and there is never a guessable default.
+const JWT_SECRET =
+  (process.env.JWT_SECRET || "").trim() ||
+  require("crypto").randomBytes(32).toString("hex");
 
 // Middleware for Admin routes
 function requireAdmin(req, res, next) {

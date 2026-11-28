@@ -1,18 +1,20 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useRouter } from "expo-router";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
     ActivityIndicator,
     Alert,
     FlatList,
     StyleSheet,
     Text,
+    TextInput,
     TouchableOpacity,
     View,
 } from "react-native";
 import { API_BASE_URL } from '@/src/core/api/api';
 import { fetchJsonWithCache } from '@/src/core/api/api-cache';
+import { useFavoriteBuses } from '@/src/core/utils/storage';
 
 interface Bus {
   id: string;
@@ -29,10 +31,29 @@ export default function BusListScreen() {
   const router = useRouter();
   const [buses, setBuses] = useState<Bus[]>([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const { favorites, toggleFavorite } = useFavoriteBuses();
 
   useEffect(() => {
     fetchBuses();
   }, []);
+
+  // Filter by name/route/stop, and show favorites first.
+  const visibleBuses = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const matches = q
+      ? buses.filter(
+          (b) =>
+            b.name.toLowerCase().includes(q) ||
+            b.route.toLowerCase().includes(q) ||
+            (b.stops || []).some((stop) => stop.toLowerCase().includes(q)),
+        )
+      : buses;
+    return [...matches].sort(
+      (a, b) =>
+        Number(favorites.includes(b.id)) - Number(favorites.includes(a.id)),
+    );
+  }, [buses, query, favorites]);
 
   const fetchBuses = async (forceRefresh = false) => {
     try {
@@ -82,6 +103,22 @@ export default function BusListScreen() {
             <Text style={styles.busNumber}>{item.name}</Text>
             <Text style={styles.departureTime}>{item.departureTime}</Text>
           </View>
+          <TouchableOpacity
+            onPress={() => toggleFavorite(item.id)}
+            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            accessibilityRole="button"
+            accessibilityLabel={
+              favorites.includes(item.id)
+                ? `Remove ${item.name} from favorites`
+                : `Add ${item.name} to favorites`
+            }
+          >
+            <Ionicons
+              name={favorites.includes(item.id) ? "star" : "star-outline"}
+              size={24}
+              color={favorites.includes(item.id) ? "#E99B16" : "#9AA8C7"}
+            />
+          </TouchableOpacity>
         </View>
 
         <View style={styles.cardBody}>
@@ -184,8 +221,29 @@ export default function BusListScreen() {
         </TouchableOpacity>
       </View>
 
+      <View style={styles.searchBar}>
+        <Ionicons name="search" size={18} color="#4A6290" />
+        <TextInput
+          style={styles.searchInput}
+          placeholder="Search bus, route or stop"
+          placeholderTextColor="#8A98B8"
+          value={query}
+          onChangeText={setQuery}
+          autoCorrect={false}
+          returnKeyType="search"
+        />
+        {query ? (
+          <TouchableOpacity onPress={() => setQuery("")} accessibilityLabel="Clear search">
+            <Ionicons name="close-circle" size={18} color="#8A98B8" />
+          </TouchableOpacity>
+        ) : null}
+      </View>
+
       <FlatList
-        data={buses}
+        data={visibleBuses}
+        ListEmptyComponent={
+          <Text style={styles.noResultsText}>No buses match “{query}”</Text>
+        }
         renderItem={renderBusCard}
         keyExtractor={(item) => item.id}
         contentContainerStyle={styles.listContainer}
@@ -198,6 +256,26 @@ export default function BusListScreen() {
 }
 
 const styles = StyleSheet.create({
+  searchBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    marginHorizontal: 20,
+    marginBottom: 8,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 14,
+    backgroundColor: "rgba(255,255,255,0.9)",
+    borderWidth: 1,
+    borderColor: "rgba(74,98,144,0.2)",
+  },
+  searchInput: { flex: 1, fontSize: 15, color: "#1B346A", padding: 0 },
+  noResultsText: {
+    textAlign: "center",
+    color: "#4A6290",
+    fontSize: 15,
+    marginTop: 40,
+  },
   container: { flex: 1 },
   centerContainer: {
     flex: 1,

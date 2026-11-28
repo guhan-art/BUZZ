@@ -14,9 +14,11 @@ We have included a `render.yaml` file in the root of the repository to easily de
 5. Render will automatically detect the `render.yaml` file.
 6. Provide the following Environment Variables when prompted by Render:
    - `DATABASE_URL`: Your MySQL connection string (e.g., Aiven, PlanetScale, or existing host).
-   - `ADMIN_PASSWORD`: A secure password for the Admin panel.
-   - `JWT_SECRET`: A secure random string for signing JWT tokens.
-7. Click **Apply**. Render will install dependencies, generate the Prisma client, and start the `server.js` automatically.
+   - `ADMIN_PASSWORD`: A secure password for the Admin panel (min 8 characters).
+   - `JWT_SECRET`: Generated automatically by `render.yaml`.
+   - `CORS_ORIGIN` (optional): leave blank — the web app and API share one URL.
+7. Click **Apply**. Render builds the web app, installs the backend, creates/updates the database tables (`prisma db push`) and starts the server. The web app is then available at your Render URL.
+8. Optional demo data: run `npm run seed` from the `backend` folder in the Render shell with `ALLOW_SEED=true` (this **wipes** existing buses, drivers and travellers).
 
 ---
 
@@ -32,7 +34,7 @@ To prevent this and keep the WebSockets running flawlessly for live tracking:
 3. Configure the monitor:
    - **Monitor Type:** HTTP(s)
    - **Friendly Name:** BUZZ Backend Keep-Alive
-   - **URL (or IP):** `https://your-render-app-url.onrender.com/admin/health` *(replace with your actual Render URL, assuming you have a basic health check endpoint, or just use the root `/`)*
+   - **URL (or IP):** `https://your-render-app-url.onrender.com/health`
    - **Monitoring Interval:** 5 minutes
 4. Click **Create Monitor**.
 
